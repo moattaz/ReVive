@@ -74,8 +74,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             icon: Icon(Icons.notifications_none, size: 22, color: c.textPrimary),
           ),
         IconButton(
-          onPressed: onProfile ?? () => context.push('/profile'),
-          icon: Icon(Icons.account_circle_outlined, size: 22, color: c.textPrimary),
+          onPressed: onProfile ?? () => context.go('/profile'),          icon: Icon(Icons.account_circle_outlined, size: 22, color: c.textPrimary),
         ),
         const SizedBox(width: 12),
       ],

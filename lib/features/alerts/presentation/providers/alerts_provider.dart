@@ -1,36 +1,38 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../../core/network/dio_client.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/fake_alerts_repository.dart';
+import '../../data/remote_alerts_repository.dart';
 import '../../domain/entities/alerts_overview.dart';
 import '../../domain/repositories/alerts_repository.dart';
 
-final alertsRepositoryProvider = Provider<AlertsRepository>((ref) => FakeAlertsRepository());
+final alertsRepositoryProvider = Provider<AlertsRepository>((ref) =>
+AppConfig.useFake ? FakeAlertsRepository() : RemoteAlertsRepository(ref.watch(dioProvider)));
 
-class AlertsState {
-  final AlertsOverview overview;
-  final bool recalibrating;
-  const AlertsState(this.overview, {this.recalibrating = false});
-  AlertsState copyWith({AlertsOverview? overview, bool? recalibrating}) =>
-      AlertsState(overview ?? this.overview, recalibrating: recalibrating ?? this.recalibrating);
-}
-
-class AlertsNotifier extends AsyncNotifier<AlertsState> {
+class AlertsNotifier extends AsyncNotifier<AlertsOverview> {
   @override
-  Future<AlertsState> build() async =>
-      AlertsState(await ref.read(alertsRepositoryProvider).fetch());
+  Future<AlertsOverview> build() {
+    ref.watch(authProvider); // reset when the account changes
+    return ref.read(alertsRepositoryProvider).fetch();
+  }
 
-  void dismiss(String id) => state = state.whenData(
-        (s) => s.copyWith(
-      overview: s.overview.copyWith(items: s.overview.items.where((i) => i.id != id).toList()),
-    ),
-  );
-
-  Future<void> recalibrate() async {
-    final s = state.value;
-    if (s == null || s.recalibrating) return;
-    state = AsyncData(s.copyWith(recalibrating: true));
-    final fresh = await ref.read(alertsRepositoryProvider).recalibrate(s.overview);
-    state = AsyncData(AlertsState(fresh));
+  /// Optimistic: update the UI first, then call the API for each unread alert.
+  Future<void> markRead(Iterable<String> ids) async {
+    final cur = state.value;
+    if (cur == null) return;
+    final toMark = cur.items.where((a) => ids.contains(a.id) && !a.isRead).map((a) => a.id).toList();
+    if (toMark.isEmpty) return;
+    state = AsyncData(cur.withRead(toMark.toSet()));
+    try {
+      final repo = ref.read(alertsRepositoryProvider);
+      for (final id in toMark) {
+        await repo.markRead(id);
+      }
+    } catch (_) {
+      ref.invalidateSelf(); // reload the real state from the server
+    }
   }
 }
 
-final alertsProvider = AsyncNotifierProvider<AlertsNotifier, AlertsState>(AlertsNotifier.new);
+final alertsProvider = AsyncNotifierProvider<AlertsNotifier, AlertsOverview>(AlertsNotifier.new);

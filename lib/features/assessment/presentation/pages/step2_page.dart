@@ -6,11 +6,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 import '../providers/assessment_provider.dart';
 import '../widgets/assessment_cta.dart';
+import '../widgets/assessment_inputs.dart';
 import '../widgets/assessment_top_bar.dart';
-import '../widgets/labeled_slider.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/progress_header.dart';
-import '../widgets/segmented_choice.dart';
 
 class Step2Page extends ConsumerStatefulWidget {
   const Step2Page({super.key});
@@ -20,29 +19,19 @@ class Step2Page extends ConsumerStatefulWidget {
 }
 
 class _Step2PageState extends ConsumerState<Step2Page> {
-  bool _loading = false;
+  String? _depError;
 
-  static const _stressLabels = ['Low', 'Moderate', 'High', 'Severe'];
-  static const _workLabels = ['Light', 'Balanced', 'Heavy', 'Intense'];
-
-  int _idx(double v, int n) => (v * n).floor().clamp(0, n - 1);
-  double _center(int i, int n) => (i + 0.5) / n;
-
-  Future<void> _submit() async {
-    setState(() => _loading = true);
-    await ref.read(assessmentProvider.notifier).submit();
-    if (!mounted) return;
-    setState(() => _loading = false);
-    context.go(Routes.dashboard); // later: result / explainability screen
+  void _next() {
+    final err = validateTechnicalGuard(ref.read(assessmentFormProvider).depressionScore);
+    setState(() => _depError = err);
+    if (err == null) context.push(Routes.assessmentStep3);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final s = ref.watch(assessmentProvider);
-    final n = ref.read(assessmentProvider.notifier);
-    final stressIdx = _idx(s.stress, 4);
-    final workIdx = _idx(s.workload, 4);
+    final s = ref.watch(assessmentFormProvider);
+    final n = ref.read(assessmentFormProvider.notifier);
 
     return Scaffold(
       appBar: AssessmentTopBar(onBack: () => context.pop()),
@@ -51,104 +40,56 @@ class _Step2PageState extends ConsumerState<Step2Page> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const ProgressHeader(step: 2, stepTitle: 'Stress & Well-being'),
+            const ProgressHeader(step: 2, stepTitle: 'Stress & Mood'),
             const SizedBox(height: 24),
             Text('How are things feeling right now?',
                 style: AppText.heading(24, c.textPrimary, ls: -0.36, h: 32 / 24)),
             const SizedBox(height: 4),
-            Text('Your honest check-in helps ReVive tailor your burnout forecast and daily recovery plan.',
+            Text('Your honest answers help ReVive give you a more useful result.',
                 style: AppText.body(14, c.textSecondary, h: 20 / 14)),
             const SizedBox(height: 24),
-            MetricCard(
+            SliderMetric(
               icon: Icons.spa_outlined,
               iconTone: Tone.gold,
               badgeTone: Tone.blue,
               title: 'Stress Level',
               subtitle: 'Current mental & physical tension',
-              badge: _stressLabels[stressIdx],
-              child: Column(
-                children: [
-                  SegmentedChoice(
-                    labels: _stressLabels,
-                    selected: stressIdx,
-                    onChanged: (i) => n.setStress(_center(i, 4)),
-                  ),
-                  const SizedBox(height: 16),
-                  LabeledSlider(
-                    value: s.stress,
-                    min: 0,
-                    max: 1,
-                    onChanged: n.setStress,
-                    labels: const ['Calm', 'Overwhelmed'],
-                  ),
-                ],
-              ),
+              value: s.stressLevel,
+              onChanged: n.setStress,
             ),
             const SizedBox(height: 24),
-            MetricCard(
-              icon: Icons.menu_book_outlined,
+            SliderMetric(
+              icon: Icons.psychology_outlined,
               iconTone: Tone.blue,
               badgeTone: Tone.blue,
-              title: 'Workload Pressure',
-              subtitle: 'Deadlines, classes & study load',
-              badge: _workLabels[workIdx],
-              child: Column(
-                children: [
-                  SegmentedChoice(
-                    labels: _workLabels,
-                    selected: workIdx,
-                    onChanged: (i) => n.setWorkload(_center(i, 4)),
-                  ),
-                  const SizedBox(height: 16),
-                  LabeledSlider(
-                    value: s.workload,
-                    min: 0,
-                    max: 1,
-                    onChanged: n.setWorkload,
-                    labels: const ['Manageable', 'At capacity'],
-                  ),
-                ],
-              ),
+              title: 'Anxiety Score',
+              subtitle: 'How anxious you have been feeling',
+              value: s.anxietyScore,
+              onChanged: n.setAnxiety,
             ),
             const SizedBox(height: 24),
-            MetricCard(
-              icon: Icons.groups_outlined,
+            NumericMetric(
+              icon: Icons.mood_bad_outlined,
               iconTone: Tone.indigo,
               badgeTone: Tone.gold,
-              title: 'Support System',
-              subtitle: 'Friends, family & campus network',
-              badge: '${s.support} / 5',
-              child: Column(
-                children: [
-                  SegmentedChoice(
-                    large: true,
-                    labels: const ['1', '2', '3', '4', '5'],
-                    selected: s.support - 1,
-                    onChanged: (i) => n.setSupport(i + 1),
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Weak',
-                            style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.33, h: 14 / 11)),
-                        Text('Strong',
-                            style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.33, h: 14 / 11)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              title: 'Depression Score',
+              subtitle: 'Enter your value',
+              value: s.depressionScore,
+              errorText: _depError,
+              onChanged: n.setDepression, // TODO(A1): add scale/label once documented
+            ),
+            const SizedBox(height: 24),
+            SliderMetric(
+              icon: Icons.event_note_outlined,
+              iconTone: Tone.gold,
+              badgeTone: Tone.gold,
+              title: 'Exam Pressure',
+              subtitle: 'Pressure from exams & deadlines',
+              value: s.examPressure,
+              onChanged: n.setExam,
             ),
             const SizedBox(height: 32),
-            AssessmentCta(
-              label: 'Predict My Burnout Level',
-              height: 56,
-              loading: _loading,
-              onPressed: _submit,
-            ),
+            AssessmentCta(label: 'Continue', onPressed: _next),
           ],
         ),
       ),

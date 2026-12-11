@@ -1,5 +1,6 @@
-import '../entities/profile_summary.dart';
+import '../entities/user_profile.dart';
 
 abstract class ProfileRepository {
-  Future<ProfileSummary> fetch();
+  Future<UserProfile> fetch();
+  Future<UserProfile> update(ProfileUpdate u);
 }

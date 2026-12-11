@@ -1,67 +1,42 @@
-enum RingKind { sleep, study, task }
+import '../../../assessment/domain/entities/assessment_result.dart' show RiskLevel;
 
-class MetricRing {
-  final RingKind kind;
-  final String label;
-  final String detail;
-  final String percentLabel;
-  final double progress; // 0..1
-  final bool isAlert;
-  const MetricRing({
-    required this.kind,
-    required this.label,
-    required this.detail,
-    required this.percentLabel,
-    required this.progress,
-    this.isAlert = false,
-  });
-}
+class LatestAssessment {
+  final String id;
+  final RiskLevel riskLevel;
+  final DateTime createdAt;
+  const LatestAssessment({required this.id, required this.riskLevel, required this.createdAt});
 
-class Intervention {
-  final String tag;
-  final String title;
-  final String body;
-  final String footerLabel;
-  final String actionLabel;
-  final bool highlighted;
-  const Intervention({
-    required this.tag,
-    required this.title,
-    required this.body,
-    required this.footerLabel,
-    required this.actionLabel,
-    this.highlighted = false,
-  });
+  factory LatestAssessment.fromJson(Map<String, dynamic> j) => LatestAssessment(
+    id: j['id'] as String,
+    riskLevel: RiskLevel.fromApi(j['risk_level'] as String),
+    createdAt: DateTime.parse(j['created_at'] as String),
+  );
 }
 
 class DashboardSummary {
-  final String dateLabel;
-  final String userName;
-  final String stageLabel;
-  final int riskScore;
-  final String levelLabel;
-  final String explanation;
-  final String latencyLabel;
-  final String latencyValue;
-  final List<MetricRing> rings;
-  final List<Intervention> interventions;
-  final String sanctuaryTag;
-  final String sanctuaryTitle;
-  final String sanctuaryBody;
+  final String fullName;
+  final LatestAssessment? latest; // null for a new student (not an error)
+  final int unreadAlertsCount;
+  final bool checkedInToday;
+  final bool assessedToday;
 
   const DashboardSummary({
-    required this.dateLabel,
-    required this.userName,
-    required this.stageLabel,
-    required this.riskScore,
-    required this.levelLabel,
-    required this.explanation,
-    required this.latencyLabel,
-    required this.latencyValue,
-    required this.rings,
-    required this.interventions,
-    required this.sanctuaryTag,
-    required this.sanctuaryTitle,
-    required this.sanctuaryBody,
+    required this.fullName,
+    required this.latest,
+    required this.unreadAlertsCount,
+    required this.checkedInToday,
+    required this.assessedToday,
   });
+
+  String get firstName => fullName.trim().split(' ').first;
+
+  factory DashboardSummary.fromJson(Map<String, dynamic> j) => DashboardSummary(
+    fullName: j['full_name'] as String,
+    latest: j['latest_assessment'] == null
+        ? null
+        : LatestAssessment.fromJson(j['latest_assessment'] as Map<String, dynamic>),
+    unreadAlertsCount: j['unread_alerts_count'] as int,
+    checkedInToday: j['checked_in_today'] as bool,
+    assessedToday: j['assessed_today'] as bool,
+  );
 }

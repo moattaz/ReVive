@@ -10,11 +10,10 @@ class AppBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.space_dashboard_outlined, 'Dashboard'),
-    (Icons.auto_awesome_outlined, 'Insights'),
-    (Icons.checklist_rounded, 'Plan'),
-    (Icons.adjust, 'Targets'),
+    (Icons.tips_and_updates_outlined, 'Guidance'),
+    (Icons.show_chart, 'Progress'),
+    (Icons.person_outline, 'Profile'),
   ];
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;

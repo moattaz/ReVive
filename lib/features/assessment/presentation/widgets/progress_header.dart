@@ -3,28 +3,28 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 
 class ProgressHeader extends StatelessWidget {
-  final int step; // 1 or 2
+  final int step;
+  final int total;
   final String stepTitle;
-  const ProgressHeader({super.key, required this.step, required this.stepTitle});
+  const ProgressHeader({super.key, required this.step, this.total = 3, required this.stepTitle});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final dark = context.isDark;
-    final first = step == 1;
-    final leftStyle = first
-        ? AppText.body(12, c.link, w: FontWeight.w500, ls: 0.6, h: 16 / 12)
-        : AppText.body(12, c.textSecondary, w: FontWeight.w500, ls: 0.24, h: 16 / 12);
-    final rightColor = first ? c.textSecondary : (dark ? const Color(0xFFFDF1CC) : c.primary);
-
     return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(first ? 'STEP 1 OF 2' : 'Step 2 of 2', style: leftStyle),
-            Text(stepTitle,
-                style: AppText.body(12, rightColor, w: FontWeight.w500, ls: 0.24, h: 16 / 12)),
+            Text('STEP $step OF $total',
+                style: AppText.body(12, c.link, w: FontWeight.w500, ls: 0.6, h: 16 / 12)),
+            Flexible(
+              child: Text(stepTitle,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body(12, dark ? const Color(0xFFFDF1CC) : c.primary,
+                      w: FontWeight.w500, ls: 0.24, h: 16 / 12)),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -38,7 +38,7 @@ class ProgressHeader extends StatelessWidget {
           ),
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
-            widthFactor: first ? 0.5 : 1,
+            widthFactor: step / total,
             child: Container(
               decoration: BoxDecoration(
                 color: dark ? const Color(0xFFFDF1CC) : c.primary,

@@ -1,216 +1,133 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
+import '../../../../core/utils/date_labels.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../core/widgets/bell_button.dart';
+import '../../../assessment/presentation/providers/assessment_provider.dart';
 import '../providers/dashboard_provider.dart';
-import '../widgets/balance_rings_card.dart';
-import '../widgets/hero_gauge_card.dart';
-import '../widgets/intervention_card.dart';
-import '../widgets/sanctuary_card.dart';
+import '../widgets/dashboard_widgets.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
+  Future<void> _push(BuildContext context, WidgetRef ref, String route) async {
+    await context.push(route);
+    ref.invalidate(dashboardProvider);
+  }
+
+  Future<void> _viewLatestResult(BuildContext context, WidgetRef ref) async {
+    try {
+      final r = await ref.read(assessmentFormProvider.notifier).loadLatest();
+      if (r != null && context.mounted) context.push(Routes.assessmentResult);
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final dark = context.isDark;
     final async = ref.watch(dashboardProvider);
-    final heading = dark ? Colors.white : c.primary;
+
+    // A new assessment changes today's status → refresh.
+    ref.listen(assessmentResultProvider, (_, __) => ref.invalidate(dashboardProvider));
 
     return Scaffold(
-      extendBodyBehindAppBar: false,
       appBar: AppTopBar(
         title: 'Dashboard',
-        onProfile: () => context.push(Routes.profile),
+        showAlerts: false,
+        extraActions: [
+          BellButton(
+            count: async.value?.unreadAlertsCount ?? 0,
+            onTap: () => _push(context, ref, Routes.alerts),
+          ),
+        ],
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Something went wrong')),
-        data: (d) => Stack(
-          children: [
-            SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Greeting
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.wb_sunny_outlined,
-                                  size: 14,
-                                  color: c.textSoft,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  d.dateLabel,
-                                  style: AppText.body(
-                                    12,
-                                    c.textSoft,
-                                    w: FontWeight.w500,
-                                    ls: 0.24,
-                                    h: 16 / 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Good morning, ${d.userName}',
-                              style: AppText.heading(
-                                24,
-                                heading,
-                                ls: -0.6,
-                                h: 32 / 24,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Daily Energy & Recovery Forecast',
-                              style: AppText.body(14, c.textSoft, h: 20 / 14),
-                            ),
-                          ],
-                        ),
-                      ),GestureDetector(
-                        onTap: () => context.push(Routes.progress),
-                        child: Container(  width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: dark ? c.surface : c.accent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: dark ? Border.all(color: c.border) : null,
-                          ),
-                          child: Icon(
-                            Icons.spa,
-                            size: 20,
-                            color: dark ? const Color(0xFFFDF1CC) : c.primary,
-                          ), ),
-                      ),
-                     
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  HeroGaugeCard(data: d),
-                  const SizedBox(height: 16),
-                  BalanceRingsCard(rings: d.rings),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Stage-Specific Interventions',
-                        style: AppText.heading(
-                          18,
-                          heading,
-                          ls: -0.09,
-                          h: 24 / 18,
-                        ),
-                      ),
-                      Text(
-                        'View all',
-                        style: AppText.body(
-                          12,
-                          c.link,
-                          w: FontWeight.w500,
-                          ls: 0.24,
-                          h: 16 / 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  for (final i in d.interventions) ...[
-                    InterventionCard(data: i),
-                    const SizedBox(height: 8),
-                  ],
-                  const SizedBox(height: 8),
-                  SanctuaryCard(
-                    tag: d.sanctuaryTag,
-                    title: d.sanctuaryTitle,
-                    body: d.sanctuaryBody,
-                  ),
-                ],
-              ),
-            ),
-            // Floating log pill
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 16,
-              child: Center(
-                child: GestureDetector(
-                  onTap: () => context.push(Routes.checkIn),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: dark ? const Color(0xFFFDF1CC) : c.primary,
-                      borderRadius: BorderRadius.circular(9999),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          offset: Offset(0, 20),
-                          blurRadius: 25,
-                          spreadRadius: -5,
-                        ),
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          offset: Offset(0, 8),
-                          blurRadius: 10,
-                          spreadRadius: -6,
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.add,
-                          size: 14,
-                          color: dark ? const Color(0xFF010736) : c.background,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          "Log Today's Data",
-                          style: AppText.body(
-                            14,
-                            dark ? const Color(0xFF010736) : c.background,
-                            w: FontWeight.w600,
-                            ls: 0.35,
-                            h: 20 / 14,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: dark
-                                ? const Color(0xFF010736)
-                                : const Color(0xFFDAE2FF),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(e is ApiException ? e.message : 'Something went wrong.',
+                    textAlign: TextAlign.center,
+                    style: AppText.body(14, c.textSecondary, h: 21 / 14)),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => ref.invalidate(dashboardProvider),
+                  child: const Text('Try again'),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
+        ),
+        data: (d) => RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(dashboardProvider);
+            await ref.read(dashboardProvider.future);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(todayLabel(DateTime.now()),
+                    style: AppText.body(12, c.textSecondary, w: FontWeight.w500, ls: 0.24, h: 16 / 12)),
+                const SizedBox(height: 2),
+                Text('${greeting(DateTime.now())}, ${d.firstName}',
+                    style: AppText.heading(24, c.textPrimary, ls: -0.6, h: 32 / 24)),
+                const SizedBox(height: 20),
+                RiskCard(
+                  latest: d.latest,
+                  assessedToday: d.assessedToday,
+                  onStart: () => _push(context, ref, Routes.assessmentStep1),
+                  onViewGuidance: () => context.go(Routes.guidance),
+                ),
+                const SizedBox(height: 16),
+                ActionCard(
+                  icon: Icons.assignment_outlined,
+                  title: 'Burnout Assessment',
+                  subtitle: d.assessedToday
+                      ? "Completed today. Tap to view your latest result."
+                      : "Take today's assessment",
+                  done: d.assessedToday,
+                  onTap: () => d.assessedToday
+                      ? _viewLatestResult(context, ref)
+                      : _push(context, ref, Routes.assessmentStep1),
+                ),
+                const SizedBox(height: 12),
+                ActionCard(
+                  icon: Icons.edit_note,
+                  title: 'Daily Check-In',
+                  subtitle: d.checkedInToday
+                      ? 'Done for today. You can update it.'
+                      : 'Not logged yet today',
+                  done: d.checkedInToday,
+                  onTap: () => _push(context, ref, Routes.checkIn),
+                ),
+                const SizedBox(height: 12),
+                AlertsRow(
+                  count: d.unreadAlertsCount,
+                  onTap: () => _push(context, ref, Routes.alerts),
+                ),
+                const SizedBox(height: 24),
+                Center(
+                  child: Text('Screening tool only, not a medical diagnosis.',
+                      style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.33, h: 14 / 11)),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

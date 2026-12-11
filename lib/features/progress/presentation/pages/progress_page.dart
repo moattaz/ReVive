@@ -1,120 +1,215 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/models/risk_level.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/error_view.dart';
+import '../../../../core/widgets/mini_line_chart.dart';
 import '../../../../core/widgets/pill_tabs.dart';
+import '../../../assessment/presentation/providers/assessment_provider.dart';
 import '../providers/progress_provider.dart';
-import '../widgets/progress_cards.dart';
+import '../widgets/history_cards.dart';
 
-class ProgressPage extends ConsumerWidget {
+class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key});
+
+  @override
+  State<ProgressPage> createState() => _ProgressPageState();
+}
+
+class _ProgressPageState extends State<ProgressPage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const AppTopBar(title: 'Progress'),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: PillTabs(
+              labels: const ['Assessments', 'Check-ins'],
+              index: _tab,
+              onChanged: (i) => setState(() => _tab = i),
+            ),
+          ),
+          Expanded(child: _tab == 0 ? const _AssessmentsTab() : const _LogsTab()),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadMore extends StatelessWidget {
+  final bool visible;
+  final bool loading;
+  final VoidCallback onTap;
+  const _LoadMore({required this.visible, required this.loading, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Center(
+        child: loading
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+            : OutlinedButton(onPressed: onTap, child: const Text('Load more')),
+      ),
+    );
+  }
+}
+
+class _AssessmentsTab extends ConsumerWidget {
+  const _AssessmentsTab();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final dark = context.isDark;
-    final async = ref.watch(progressProvider);
-    final range = ref.watch(progressRangeProvider);
+    ref.listen(assessmentResultProvider, (_, __) => ref.invalidate(assessmentHistoryProvider));
+    final async = ref.watch(assessmentHistoryProvider);
 
-    return Scaffold(
-      appBar: AppTopBar(
-        title: 'Trends & History',
-        showBack: true,
-        showAlerts: false,
-        extraActions: [
-          IconButton(
-            onPressed: () => context.push(Routes.checkIn),
-            icon: Icon(Icons.edit_note, size: 22, color: c.textPrimary),
-          ),
-        ],
-      ),
-      body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(child: Text('Something went wrong')),
-        data: (d) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(assessmentHistoryProvider)),
+      data: (s) {
+        if (s.items.isEmpty) {
+          return EmptyState(
+            icon: Icons.insights_outlined,
+            title: 'No assessments yet',
+            message: 'Your assessment history will appear here.',
+            actionLabel: 'Start Assessment',
+            onAction: () => context.push(Routes.assessmentStep1),
+          );
+        }
+        final recent = s.items.take(12).toList().reversed.toList(); // oldest → newest
+        final values = recent.map((a) => (a.riskLevel.index + 1).toDouble()).toList();
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(assessmentHistoryProvider);
+            await ref.read(assessmentHistoryProvider.future);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Trends & History',
-                      style: AppText.heading(20, c.textPrimary, ls: -0.2, h: 28 / 20)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: dark ? c.chipBg : const Color(0xFFDAE2FF),
-                      borderRadius: BorderRadius.circular(9999),
+              AppCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('RISK OVER TIME',
+                        style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.55)),
+                    const SizedBox(height: 12),
+                    MiniLineChart(
+                      values: values,
+                      minY: 0.5,
+                      maxY: 3.5,
+                      ticks: {
+                        for (final l in RiskLevel.values) (l.index + 1).toDouble(): l.label,
+                      },
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                              color: dark ? const Color(0xFFFDF1CC) : c.secondary, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 4),
-                        Text('Synchronized',
-                            style: AppText.body(11, dark ? const Color(0xFFFDF1CC) : const Color(0xFF001946),
-                                w: FontWeight.w500, ls: 0.33, h: 14 / 11)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text('Longitudinal cognitive load and burnout trajectory',
-                  style: AppText.body(14, c.textSecondary, h: 20 / 14)),
-              const SizedBox(height: 24),
-              PillTabs(
-                labels: const ['7 Days', '14 Days', '30 Days', 'Semester'],
-                index: range,
-                onChanged: ref.read(progressRangeProvider.notifier).set,
-              ),
-              const SizedBox(height: 24),
-              TrajectoryCard(d: d),
-              const SizedBox(height: 24),
-              BalanceCard(d: d),
-              const SizedBox(height: 16),
-              AdherenceCard(d: d),
-              const SizedBox(height: 16),
-              MilestonesCard(items: d.milestones),
-              const SizedBox(height: 32),
-              GestureDetector(
-                onTap: () {}, // TODO: export PDF report
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: dark ? c.surface : c.surfaceVariant,
-                    borderRadius: BorderRadius.circular(9999),
-                    border: dark ? Border.all(color: c.border) : null,
-                    boxShadow: const [BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 1)],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.picture_as_pdf_outlined, size: 17, color: c.textPrimary),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text('Export PDF Report for Counselor / Advisor',
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.body(14, c.textPrimary, w: FontWeight.w600, ls: 0.14, h: 20 / 14)),
-                      ),
-                    ],
-                  ),
+                    const SizedBox(height: 4),
+                    Text('Last ${recent.length} assessments, oldest to newest',
+                        style: AppText.body(11, c.hint, w: FontWeight.w500, ls: 0.33)),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              for (final a in s.items) ...[
+                AssessmentHistoryCard(a: a),
+                const SizedBox(height: 12),
+              ],
+              _LoadMore(
+                visible: s.hasMore,
+                loading: s.loadingMore,
+                onTap: () => ref.read(assessmentHistoryProvider.notifier).loadMore(),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Text('Screening tool only, not a medical diagnosis.',
+                    style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.33)),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
+    );
+  }
+}
+
+class _LogsTab extends ConsumerWidget {
+  const _LogsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final async = ref.watch(logHistoryProvider);
+
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(logHistoryProvider)),
+      data: (s) {
+        if (s.items.isEmpty) {
+          return EmptyState(
+            icon: Icons.edit_note,
+            title: 'No check-ins yet',
+            message: 'Your daily check-ins will appear here.',
+            actionLabel: 'Do a check-in',
+            onAction: () => context.push(Routes.checkIn),
+          );
+        }
+        final recent = s.items.take(14).toList().reversed.toList();
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(logHistoryProvider);
+            await ref.read(logHistoryProvider.future);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            children: [
+              AppCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('STRESS LEVEL',
+                        style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.55)),
+                    const SizedBox(height: 12),
+                    MiniLineChart(
+                      values: recent.map((l) => l.entry.stressLevel).toList(),
+                      minY: 0,
+                      maxY: 10,
+                      ticks:  <double, String>{0: '0', 5: '5', 10: '10'},                    ),
+                    const SizedBox(height: 4),
+                    Text('Last ${recent.length} check-ins, oldest to newest',
+                        style: AppText.body(11, c.hint, w: FontWeight.w500, ls: 0.33)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final l in s.items) ...[
+                LogHistoryCard(log: l),
+                const SizedBox(height: 12),
+              ],
+              _LoadMore(
+                visible: s.hasMore,
+                loading: s.loadingMore,
+                onTap: () => ref.read(logHistoryProvider.notifier).loadMore(),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

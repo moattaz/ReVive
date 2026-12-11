@@ -1,17 +1,20 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 import '../widgets/feature_tile.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/storage/app_prefs.dart';
 
-class OnboardingPage extends StatelessWidget {
+class OnboardingPage extends ConsumerWidget {
   const OnboardingPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -116,8 +119,10 @@ class OnboardingPage extends StatelessWidget {
                     shadowColor: const Color(0x33000000),
                     shape: const StadiumBorder(),
                   ),
-                  onPressed: () => context.go(Routes.auth),
-                  child: Row(
+                  onPressed: () {
+                    ref.read(appPrefsProvider).setOnboardingSeen();
+                    context.go(Routes.auth);
+                  },                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text('Get Started',
@@ -130,8 +135,10 @@ class OnboardingPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               TextButton(
-                onPressed: () => context.go(Routes.auth),
-                child: Text('I already have an account',
+                onPressed: () {
+                  ref.read(appPrefsProvider).setOnboardingSeen();
+                  context.go(Routes.auth);
+                },                child: Text('I already have an account',
                     style: AppText.body(12, subtitleColor, w: FontWeight.w500, ls: 0.24)),
               ),
             ],

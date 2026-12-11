@@ -1,92 +1,91 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../core/widgets/error_view.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/appearance_section.dart';
-import '../widgets/integrations_privacy_sections.dart';
-import '../widgets/preferences_section.dart';
+import '../widgets/edit_profile_card.dart';
 import '../widgets/profile_hero.dart';
 import '../widgets/settings_kit.dart';
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  bool _editing = false;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final async = ref.watch(profileProvider);
 
     return Scaffold(
-      appBar: AppTopBar(
-        title: 'Profile & Settings',
-        showBack: true,
-        showAlerts: false,
-        extraActions: [
-          IconButton(
-            onPressed: () => context.push(Routes.checkIn),
-            icon: Icon(Icons.edit_note, size: 22, color: c.textPrimary),
-          ),
-        ],
-      ),
+      appBar: const AppTopBar(title: 'Profile'),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(child: Text('Something went wrong')),
-        data: (s) => SingleChildScrollView(
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(profileProvider)),
+        data: (p) => SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              ProfileHero(p: p),
+              const SizedBox(height: 12),
+              if (_editing)
+                EditProfileCard(profile: p, onDone: () => setState(() => _editing = false))
+              else
+                GestureDetector(
+                  onTap: () => setState(() => _editing = true),
+                  child: Container(
+                    height: 44,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: c.surfaceVariant,
+                      borderRadius: BorderRadius.circular(9999),
+                      border: Border.all(color: context.hairline),
+                    ),
+                    alignment: Alignment.center,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('ACCOUNT SETTINGS',
-                            style: AppText.body(11, c.textSecondary, w: FontWeight.w500, ls: 0.55, h: 14 / 11)),
-                        const SizedBox(height: 2),
-                        Text('Profile & Settings',
-                            style: AppText.heading(20, context.ink, ls: -0.2, h: 20 / 20)),
+                        Icon(Icons.edit_outlined, size: 16, color: context.ink),
+                        const SizedBox(width: 6),
+                        Text('Edit profile',
+                            style: AppText.body(14, context.ink, w: FontWeight.w600, ls: 0.14)),
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () {}, // TODO: edit profile
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: context.inkFill,
-                        borderRadius: BorderRadius.circular(9999),
-                        boxShadow: const [BoxShadow(color: Color(0x0D000000), offset: Offset(0, 1), blurRadius: 1)],
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, size: 13, color: context.onInkFill),
-                          const SizedBox(width: 6),
-                          Text('Edit',
-                              style: AppText.body(12, context.onInkFill, w: FontWeight.w500, ls: 0.24, h: 16 / 12)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+              const SizedBox(height: 24),
+              const AppearanceSection(),
+              const SizedBox(height: 24),
+              const SectionHeader(icon: Icons.info_outline, title: 'About'),
+              const SizedBox(height: 8),
+              SettingsCard(
+                child: Text(
+                  'ReVive is a burnout screening and support tool. It is not a medical diagnosis and does not replace a qualified professional.',
+                  style: AppText.body(13, c.textSecondary, h: 20 / 13),
+                ),
               ),
               const SizedBox(height: 24),
-              ProfileHero(p: s.profile, onStreakTap: () => context.push(Routes.progress)),
-              const SizedBox(height: 24),
-              AppearanceSection(s: s),
-              const SizedBox(height: 24),
-              PreferencesSection(s: s),
-              const SizedBox(height: 24),
-              const IntegrationsSection(),
-              const SizedBox(height: 24),
-              const PrivacySection(),
-              const AppFooter(),
+              GestureDetector(
+                onTap: () => ref.read(authProvider.notifier).logout(),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(color: context.inkFill, borderRadius: BorderRadius.circular(9999)),
+                  alignment: Alignment.center,
+                  child: Text('Log out',
+                      style: AppText.body(14, context.onInkFill, w: FontWeight.w600, ls: 0.14)),
+                ),
+              ),
             ],
           ),
         ),
