@@ -14,3 +14,24 @@ Future<void> main() async {
   await container.read(authProvider.notifier).restore();
   runApp(UncontrolledProviderScope(container: container, child: const ReViveApp()));
 }
+
+
+
+//------------Team Members----------------
+// Moataz Ibrahim Al-sayed Saleh
+// Marwan Amin Ibrahim Amin
+// Mariam Mohamed Hassan Al_ganainny
+// Mariam Faried Salem Azzam
+
+
+
+
+
+// test emulator data
+// Moataz
+// moatazebrahim09@gmail.com
+// 22
+// Moataz@09
+//     9
+// 4
+// Marwan  marwanamin09@gmail.com  22

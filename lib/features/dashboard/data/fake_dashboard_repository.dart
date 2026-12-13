@@ -1,4 +1,4 @@
-import '../../assessment/domain/entities/assessment_result.dart' show RiskLevel;
+import '../../../core/models/risk_level.dart';
 import '../domain/entities/dashboard_summary.dart';
 import '../domain/repositories/dashboard_repository.dart';
 
@@ -7,15 +7,11 @@ class FakeDashboardRepository implements DashboardRepository {
   Future<DashboardSummary> fetch() async {
     await Future.delayed(const Duration(milliseconds: 400));
     return DashboardSummary(
-      fullName: 'Sara Ahmed',
-      latest: LatestAssessment(
-        id: 'fake-assessment',
-        riskLevel: RiskLevel.medium,
-        createdAt: DateTime.now().toUtc().subtract(const Duration(hours: 5)),
-      ),
+      latestLevel: RiskLevel.medium,
+      lastAssessmentAt: DateTime.now().subtract(const Duration(days: 1)),
+      lastCheckInAt: null,
       unreadAlertsCount: 1,
-      checkedInToday: false,
-      assessedToday: false,
+      activeAlertMessage: "You haven't logged today's check-in yet.",
     );
   }
 }

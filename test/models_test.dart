@@ -4,6 +4,7 @@ import 'package:revive/features/assessment/domain/entities/assessment_input.dart
 import 'package:revive/features/assessment/domain/entities/assessment_result.dart';
 import 'package:revive/features/check_in/domain/entities/check_in_entry.dart';
 import 'package:revive/features/dashboard/domain/entities/dashboard_summary.dart';
+import 'package:revive/features/guidance/domain/entities/guidance_bundle.dart';
 
 void main() {
   group('AssessmentInput', () {
@@ -29,16 +30,16 @@ void main() {
       'model_version': version,
       'local_date': '2026-12-09',
       'created_at': '2026-12-09T16:40:00Z',
-      'guidance': [
-        {'id': 2, 'category': 'study', 'title': 'b', 'content': 'c', 'display_order': 2},
-        {'id': 1, 'category': 'sleep', 'title': 'a', 'content': 'c', 'display_order': 1},
-      ],
     };
 
-    test('parses and sorts guidance by display_order', () {
+    test('parses response without guidance and attaches guidance via withGuidance', () {
       final r = AssessmentResult.fromJson(body());
       expect(r.riskLevel, RiskLevel.medium);
-      expect(r.guidance.map((g) => g.id), [1, 2]);
+      expect(r.guidance, isEmpty);
+      final withG = r.withGuidance(const [
+        GuidanceItem(id: 1, category: 'sleep', title: 'a', content: 'c', displayOrder: 1),
+      ]);
+      expect(withG.guidance.length, 1);
     });
 
     test('model_version may be null', () {
@@ -51,19 +52,26 @@ void main() {
   });
 
   group('DashboardSummary', () {
-    test('latest_assessment can be null (new student)', () {
+    test('new student: no level, no dates', () {
       final d = DashboardSummary.fromJson({
-        'full_name': 'Sara Ahmed',
-        'latest_assessment': null,
-        'unread_alerts_count': 0,
-        'checked_in_today': false,
-        'assessed_today': false,
+        'latest_level': null,
+        'last_assessment_date': null,
+        'last_checkin_date': null,
+        'unread_alert_count': 1,
+        'active_alert': {'id': 'x', 'type': 'daily_log', 'message': 'm'},
       });
-      expect(d.latest, isNull);
-      expect(d.firstName, 'Sara');
+      expect(d.latestLevel, isNull);
+      expect(d.hasAssessment, isFalse);
+      expect(d.assessedToday, isFalse);
+      expect(d.unreadAlertsCount, 1);
+      expect(d.activeAlertMessage, 'm');
+    });
+
+    test('level is parsed case-insensitively', () {
+      final d = DashboardSummary.fromJson({'latest_level': 'High', 'unread_alert_count': 0});
+      expect(d.latestLevel, RiskLevel.high);
     });
   });
-
   group('CheckInEntry', () {
     test('never sends a date, omits blank notes', () {
       final json = const CheckInEntry(notes: '   ').toJson();
@@ -92,7 +100,23 @@ void main() {
       isRead: read,
       readAt: read ? DateTime.utc(2026, 12, 9) : null,
       createdAt: DateTime.utc(2026, 12, 9),
+
     );
+    test('parses a plain array and excludes resolved alerts', () {
+      final o = AlertsOverview.fromJson([
+        {
+          'id': '1', 'type': 'daily_log', 'message': 'm', 'is_read': false,
+          'read_at': null, 'resolved_at': null, 'created_at': '2026-12-12T20:30:48.6154165Z',
+        },
+        {
+          'id': '2', 'type': 'daily_log', 'message': 'old', 'is_read': false,
+          'read_at': null, 'resolved_at': '2026-12-12T21:00:00Z', 'created_at': '2026-12-12T20:30:48.6154165Z',
+        },
+      ]);
+      expect(o.items.length, 1);
+      expect(o.items.first.id, '1');
+      expect(o.unreadCount, 1);
+    });
 
     test('unread count and marking as read', () {
       final o = AlertsOverview([a('1'), a('2'), a('3', read: true)]);
@@ -102,6 +126,23 @@ void main() {
 
     test('unknown alert type is rejected', () {
       expect(() => AlertType.fromApi('weekly'), throwsFormatException);
+    });
+  });
+
+  group('GuidanceBundle', () {
+    test('parses plain array and sorts by display_order', () {
+      final b = GuidanceBundle.fromJson([
+        {'id': 2, 'risk_level': 'Medium', 'category': 'study', 'title': 'b', 'content': 'c', 'display_order': 2},
+        {'id': 1, 'risk_level': 'Medium', 'category': 'sleep', 'title': 'a', 'content': 'c', 'display_order': 1},
+      ]);
+      expect(b.riskLevel, RiskLevel.medium);
+      expect(b.items.map((g) => g.id), [1, 2]);
+    });
+
+    test('parses empty array with null riskLevel', () {
+      final b = GuidanceBundle.fromJson([]);
+      expect(b.riskLevel, isNull);
+      expect(b.items, isEmpty);
     });
   });
 }

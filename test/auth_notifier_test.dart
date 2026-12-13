@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revive/core/network/dio_client.dart';
 import 'package:revive/core/network/token_storage.dart';
+import 'package:revive/features/auth/data/fake_auth_repository.dart';
 import 'package:revive/features/auth/presentation/providers/auth_provider.dart';
 
 class FakeTokenStorage extends TokenStorage {
@@ -26,7 +27,10 @@ class FakeTokenStorage extends TokenStorage {
 }
 
 ProviderContainer make(FakeTokenStorage s) {
-  final c = ProviderContainer(overrides: [tokenStorageProvider.overrideWithValue(s)]);
+  final c = ProviderContainer(overrides: [
+    tokenStorageProvider.overrideWithValue(s),
+    authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+  ]);
   addTearDown(c.dispose);
   return c;
 }

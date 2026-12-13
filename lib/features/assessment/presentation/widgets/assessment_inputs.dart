@@ -132,9 +132,10 @@ class _NumericMetricState extends State<NumericMetric> {
 }
 
 /// Technical guard only (A1/A2): finite number between 0 and 100.
+/// depression_score / physical_activity: 0–10 per the backend FeatureLimits (A1/A2 still undocumented).
 String? validateTechnicalGuard(double? v) {
   if (v == null) return 'Enter a value';
-  if (v < 0 || v > AssessmentLimits.technicalGuardMax) return 'Must be between 0 and 100';
+  if (v < 0 || v > AssessmentLimits.technicalGuardMax) return 'Must be between 0 and 10';
   return null;
 }
 

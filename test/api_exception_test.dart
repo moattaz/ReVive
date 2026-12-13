@@ -18,16 +18,47 @@ void main() {
     expect(e.message, 'Wrong email or password.');
   });
 
-  test('409 daily_assessment_limit', () {
-    final e = ApiException.from(bad(409, {'code': 'daily_assessment_limit'}));
+  test('409 assessment_cooldown', () {
+    final e = ApiException.from(bad(409, {'code': 'assessment_cooldown'}));
     expect(e.type, ApiErrorType.conflict);
-    expect(e.code, 'daily_assessment_limit');
+    expect(e.code, 'assessment_cooldown');
+    expect(e.message, contains('7 days'));
   });
 
-  test('503 ml_unavailable is a server error with a friendly message', () {
-    final e = ApiException.from(bad(503, {'code': 'ml_unavailable'}));
-    expect(e.type, ApiErrorType.server);
-    expect(e.message, contains('unavailable'));
+  test('502/503 ML service errors have friendly messages', () {
+    for (final entry in {
+      'ml_service_unavailable': 503,
+      'ml_service_timeout': 503,
+      'ml_service_error': 502,
+      'invalid_ml_response': 502,
+    }.entries) {
+      final e = ApiException.from(bad(entry.value, {'code': entry.key}));
+      expect(e.type, ApiErrorType.server);
+      expect(e.code, entry.key);
+      expect(e.message, isNot('Something went wrong.'));
+    }
+  });
+
+  test('400 validation ignores request key when other fields exist, keeps it when alone', () {
+    final withOther = ApiException.from(bad(400, {
+      'code': 'validation_error',
+      'detail': 'One or more fields are invalid.',
+      'errors': {
+        'request': ['The request field is required.'],
+        'extra_field': ['Not allowed.'],
+      },
+    }));
+    expect(withOther.fieldErrors.containsKey('request'), isFalse);
+    expect(withOther.fieldErrors['extra_field'], ['Not allowed.']);
+
+    final alone = ApiException.from(bad(400, {
+      'code': 'validation_error',
+      'detail': 'One or more fields are invalid.',
+      'errors': {
+        'request': ['The request field is required.'],
+      },
+    }));
+    expect(alone.fieldErrors['request'], ['The request field is required.']);
   });
 
   test('400 validation maps field errors', () {

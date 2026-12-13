@@ -38,18 +38,24 @@ class AssessmentResult {
     required this.modelVersion,
     required this.localDate,
     required this.createdAt,
-    required this.guidance,
+    this.guidance = const [],
   });
 
+  AssessmentResult withGuidance(List<GuidanceItem> items) => AssessmentResult(
+    id: id,
+    riskLevel: riskLevel,
+    modelVersion: modelVersion,
+    localDate: localDate,
+    createdAt: createdAt,
+    guidance: items,
+  );
+
+  /// POST /api/Assessments does not return guidance; guidance is fetched separately.
   factory AssessmentResult.fromJson(Map<String, dynamic> j) => AssessmentResult(
     id: j['id'] as String,
     riskLevel: RiskLevel.fromApi(j['risk_level'] as String),
     modelVersion: j['model_version'] as String?,
     localDate: j['local_date'] as String,
     createdAt: DateTime.parse(j['created_at'] as String),
-    guidance: ((j['guidance'] as List?) ?? const [])
-        .map((e) => GuidanceItem.fromJson(e as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
   );
 }

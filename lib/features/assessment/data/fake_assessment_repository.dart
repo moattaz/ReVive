@@ -5,8 +5,6 @@ import '../domain/repositories/assessment_repository.dart';
 /// FAKE ONLY: the risk level is derived from stress_level just to exercise the UI states.
 /// The real prediction comes from the ML service.
 class FakeAssessmentRepository implements AssessmentRepository {
-  AssessmentResult? _last;
-
   @override
   Future<AssessmentResult> submit(AssessmentInput input) async {
     await Future.delayed(const Duration(milliseconds: 900));
@@ -14,7 +12,7 @@ class FakeAssessmentRepository implements AssessmentRepository {
         ? RiskLevel.low
         : (input.stressLevel < 7 ? RiskLevel.medium : RiskLevel.high);
     final now = DateTime.now().toUtc();
-    return _last = AssessmentResult(
+    return AssessmentResult(
       id: 'fake-assessment',
       riskLevel: level,
       modelVersion: '1.0.0',
@@ -42,7 +40,4 @@ class FakeAssessmentRepository implements AssessmentRepository {
       ],
     );
   }
-
-  @override
-  Future<AssessmentResult?> latest() async => _last;
 }

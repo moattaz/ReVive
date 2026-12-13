@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
+import '../../../../core/models/risk_level.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/risk_style.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../domain/entities/dashboard_summary.dart';
 
 class RiskCard extends StatelessWidget {
-  final LatestAssessment? latest;
-  final bool assessedToday;
+  final RiskLevel? level;
+  final DateTime? assessedAt;
   final VoidCallback onStart;
   final VoidCallback onViewGuidance;
 
   const RiskCard({
     super.key,
-    required this.latest,
-    required this.assessedToday,
+    required this.level,
+    required this.assessedAt,
     required this.onStart,
     required this.onViewGuidance,
   });
@@ -25,7 +25,7 @@ class RiskCard extends StatelessWidget {
     final c = context.colors;
     final dark = context.isDark;
 
-    if (latest == null) {
+    if (level == null) {
       return AppCard(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -49,7 +49,7 @@ class RiskCard extends StatelessWidget {
       );
     }
 
-    final st = RiskStyle.of(context, latest!.riskLevel);
+    final st = RiskStyle.of(context, level!);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -69,14 +69,16 @@ class RiskCard extends StatelessWidget {
               Icon(st.icon, size: 24, color: st.fg),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('${latest!.riskLevel.label} burnout risk',
+                child: Text('${level!.label} burnout risk',
                     style: AppText.heading(22, st.fg, ls: -0.2, h: 28 / 22)),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text('Assessed ${relativeTime(latest!.createdAt)}',
-              style: AppText.body(12, st.fg.withValues(alpha: 0.8), w: FontWeight.w500, ls: 0.24)),
+          if (assessedAt != null) ...[
+            const SizedBox(height: 4),
+            Text('Assessed ${dayAgoLabel(assessedAt!)}',
+                style: AppText.body(12, st.fg.withValues(alpha: 0.8), w: FontWeight.w500, ls: 0.24)),
+          ],
           const SizedBox(height: 16),
           _Button(label: 'View guidance', onTap: onViewGuidance, filled: true, onColored: st.fg),
         ],
@@ -84,7 +86,6 @@ class RiskCard extends StatelessWidget {
     );
   }
 }
-
 class _Button extends StatelessWidget {
   final String label;
   final VoidCallback onTap;

@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/dio_client.dart';
 import '../../check_in/domain/entities/check_in_entry.dart';
-import '../domain/entities/history.dart';
 import '../domain/repositories/progress_repository.dart';
 
 class RemoteProgressRepository implements ProgressRepository {
@@ -20,14 +19,10 @@ class RemoteProgressRepository implements ProgressRepository {
   }
 
   @override
-  Future<Paged<AssessmentDetail>> assessments({int page = 1, int pageSize = 20}) => guard(() async {
-    final r = await _dio.get('/api/assessments', queryParameters: {'page': page, 'page_size': pageSize});
-    return _parse(() => Paged.fromJson(r.data as Map<String, dynamic>, AssessmentDetail.fromJson));
-  });
-
-  @override
-  Future<Paged<DailyLog>> logs({int page = 1, int pageSize = 30}) => guard(() async {
-    final r = await _dio.get('/api/logs', queryParameters: {'page': page, 'page_size': pageSize});
-    return _parse(() => Paged.fromJson(r.data as Map<String, dynamic>, DailyLog.fromJson));
+  Future<List<DailyLog>> logs() => guard(() async {
+    final r = await _dio.get('/api/logs');
+    return _parse(() => (r.data as List)
+        .map((e) => DailyLog.fromJson(e as Map<String, dynamic>))
+        .toList());
   });
 }

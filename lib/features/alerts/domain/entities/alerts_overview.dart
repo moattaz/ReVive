@@ -51,9 +51,17 @@ class AlertsOverview {
 
   int get unreadCount => items.where((a) => !a.isRead).length;
 
-  factory AlertsOverview.fromJson(Map<String, dynamic> j) => AlertsOverview(
-    (j['items'] as List).map((e) => AlertItem.fromJson(e as Map<String, dynamic>)).toList(),
-  );
+  /// The API returns a plain array (and keeps resolved alerts with `resolved_at` set).
+  /// Only unresolved alerts (`resolved_at == null`) are shown.
+  factory AlertsOverview.fromJson(dynamic j) {
+    final list = j is List ? j : ((j as Map<String, dynamic>)['items'] as List);
+    return AlertsOverview(
+      list
+          .where((e) => (e as Map<String, dynamic>)['resolved_at'] == null)
+          .map((e) => AlertItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
 
   AlertsOverview withRead(Set<String> ids) =>
       AlertsOverview([for (final a in items) ids.contains(a.id) ? a.asRead() : a]);

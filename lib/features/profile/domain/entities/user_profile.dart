@@ -28,7 +28,7 @@ class UserProfile {
     age: j['age'] as int,
     gender: j['gender'] as String,
     academicYear: j['academic_year'] as int,
-    timeZone: j['time_zone'] as String,
+    timeZone: (j['time_zone_id'] ?? j['time_zone']) as String,
     createdAt: DateTime.parse(j['created_at'] as String),
   );
 }
@@ -53,6 +53,6 @@ class ProfileUpdate {
     'age': age,
     'gender': gender,
     'academic_year': academicYear,
-    'time_zone': timeZone,
+    'time_zone_id': timeZone,
   };
 }

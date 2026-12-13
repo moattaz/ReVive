@@ -6,6 +6,7 @@ import '../domain/repositories/profile_repository.dart';
 
 class RemoteProfileRepository implements ProfileRepository {
   final Dio _dio;
+
   RemoteProfileRepository(this._dio);
 
   UserProfile _parse(dynamic data) {
@@ -19,9 +20,11 @@ class RemoteProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile> fetch() => guard(() async => _parse((await _dio.get('/api/profile')).data));
+  Future<UserProfile> fetch() =>
+      guard(() async => _parse((await _dio.get('/api/Profile/me')).data));
 
   @override
   Future<UserProfile> update(ProfileUpdate u) =>
-      guard(() async => _parse((await _dio.put('/api/profile', data: u.toJson())).data));
+      guard(() async =>
+          _parse((await _dio.put('/api/Profile/me', data: u.toJson())).data));
 }

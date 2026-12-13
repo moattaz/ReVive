@@ -15,4 +15,10 @@ enum RiskLevel {
     RiskLevel.medium => 'Medium',
     RiskLevel.high => 'High',
   };
+  static RiskLevel? tryParse(String? s) => switch (s?.toLowerCase()) {
+    'low' => RiskLevel.low,
+    'medium' => RiskLevel.medium,
+    'high' => RiskLevel.high,
+    _ => null,
+  };
 }

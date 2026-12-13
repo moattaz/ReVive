@@ -44,12 +44,12 @@ void main() {
   });
 
   group('technical guard (depression_score / physical_activity)', () {
-    test('0–100', () {
+    test('0–10', () {
       expect(validateTechnicalGuard(null), isNotNull);
       expect(validateTechnicalGuard(-1), isNotNull);
       expect(validateTechnicalGuard(0), isNull);
-      expect(validateTechnicalGuard(100), isNull);
-      expect(validateTechnicalGuard(100.1), isNotNull);
+      expect(validateTechnicalGuard(10), isNull);
+      expect(validateTechnicalGuard(10.1), isNotNull);
     });
   });
 }

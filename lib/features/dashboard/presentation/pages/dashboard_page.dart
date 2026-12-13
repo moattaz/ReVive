@@ -9,6 +9,7 @@ import '../../../../core/utils/date_labels.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/bell_button.dart';
 import '../../../assessment/presentation/providers/assessment_provider.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 import '../providers/dashboard_provider.dart';
 import '../widgets/dashboard_widgets.dart';
 
@@ -20,22 +21,11 @@ class DashboardPage extends ConsumerWidget {
     ref.invalidate(dashboardProvider);
   }
 
-  Future<void> _viewLatestResult(BuildContext context, WidgetRef ref) async {
-    try {
-      final r = await ref.read(assessmentFormProvider.notifier).loadLatest();
-      if (r != null && context.mounted) context.push(Routes.assessmentResult);
-    } on ApiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final async = ref.watch(dashboardProvider);
-
+    final name = ref.watch(profileProvider).value?.fullName.trim().split(' ').first ?? '';
     // A new assessment changes today's status → refresh.
     ref.listen(assessmentResultProvider, (_, __) => ref.invalidate(dashboardProvider));
 
@@ -84,12 +74,12 @@ class DashboardPage extends ConsumerWidget {
                 Text(todayLabel(DateTime.now()),
                     style: AppText.body(12, c.textSecondary, w: FontWeight.w500, ls: 0.24, h: 16 / 12)),
                 const SizedBox(height: 2),
-                Text('${greeting(DateTime.now())}, ${d.firstName}',
+                Text(name.isEmpty ? greeting(DateTime.now()) : '${greeting(DateTime.now())}, $name',
                     style: AppText.heading(24, c.textPrimary, ls: -0.6, h: 32 / 24)),
                 const SizedBox(height: 20),
                 RiskCard(
-                  latest: d.latest,
-                  assessedToday: d.assessedToday,
+                  level: d.latestLevel,
+                  assessedAt: d.lastAssessmentAt,
                   onStart: () => _push(context, ref, Routes.assessmentStep1),
                   onViewGuidance: () => context.go(Routes.guidance),
                 ),
@@ -98,11 +88,11 @@ class DashboardPage extends ConsumerWidget {
                   icon: Icons.assignment_outlined,
                   title: 'Burnout Assessment',
                   subtitle: d.assessedToday
-                      ? "Completed today. Tap to view your latest result."
+                      ? 'Completed today. Tap to view guidance.'
                       : "Take today's assessment",
                   done: d.assessedToday,
                   onTap: () => d.assessedToday
-                      ? _viewLatestResult(context, ref)
+                      ? context.go(Routes.guidance)
                       : _push(context, ref, Routes.assessmentStep1),
                 ),
                 const SizedBox(height: 12),

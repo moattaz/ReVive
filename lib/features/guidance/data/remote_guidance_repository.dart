@@ -12,7 +12,7 @@ class RemoteGuidanceRepository implements GuidanceRepository {
   Future<GuidanceBundle?> fetch() => guard(() async {
     try {
       final r = await _dio.get('/api/guidance');
-      return GuidanceBundle.fromJson(r.data as Map<String, dynamic>);
+      return GuidanceBundle.fromJson(r.data);
     } on DioException catch (e) {
       final d = e.response?.data;
       if (e.response?.statusCode == 404 && d is Map && d['code'] == 'no_assessment') return null;

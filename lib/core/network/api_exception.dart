@@ -30,11 +30,13 @@ class ApiException implements Exception {
     'invalid_credentials': 'Wrong email or password.',
     'unauthorized': 'Session expired. Please sign in again.',
     'email_exists': 'This email is already registered.',
-    'daily_assessment_limit': "You've already completed today's assessment.",
+    'assessment_cooldown': 'You can submit a new assessment once every 7 days.',
     'no_assessment': 'No assessment yet.',
     'not_found': 'Not found.',
-    'ml_unavailable': 'Prediction service is unavailable. Please try again shortly.',
-    'ml_invalid_response': 'Could not get a valid prediction. Please try again.',
+    'ml_service_unavailable': 'Prediction service is unavailable. Please try again shortly.',
+    'ml_service_timeout': 'Prediction service timed out. Please try again shortly.',
+    'ml_service_error': 'Prediction service returned an error. Please try again.',
+    'invalid_ml_response': 'Could not get a valid prediction. Please try again.',
     'server_error': 'Server error. Please try again later.',
   };
 
@@ -59,6 +61,9 @@ class ApiException implements Exception {
           if (errs is Map) {
             fields = errs.map((k, v) =>
                 MapEntry(k.toString(), (v as List).map((x) => x.toString()).toList()));
+            if (fields.length > 1) {
+              fields.remove('request');
+            }
           }
         }
         var type = ApiErrorType.unknown;

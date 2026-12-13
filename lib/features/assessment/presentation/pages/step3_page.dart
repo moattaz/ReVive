@@ -41,26 +41,12 @@ class _Step3PageState extends ConsumerState<Step3Page> {
     }
   }
 
-  Future<void> _viewLatest() async {
-    setState(() => _loading = true);
-    try {
-      final r = await ref.read(assessmentFormProvider.notifier).loadLatest();
-      if (!mounted) return;
-      if (r != null) {
-        context.go(Routes.assessmentResult);
-      } else {
-        setState(() => _error = const ApiException('No assessment found.'));
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   String _errorText(ApiException e) {
-    // 502/503: the ML call failed and nothing was stored, so today's attempt is not used up.
-    if (e.code == 'ml_unavailable' || e.code == 'ml_invalid_response') {
+    // 502/503: the ML call failed and nothing was stored, so the attempt is not used up.
+    if (e.code == 'ml_service_unavailable' ||
+        e.code == 'ml_service_timeout' ||
+        e.code == 'ml_service_error' ||
+        e.code == 'invalid_ml_response') {
       return '${e.message}\nThis attempt was not counted, you can try again.';
     }
     return e.fullMessage;
@@ -71,7 +57,7 @@ class _Step3PageState extends ConsumerState<Step3Page> {
     final c = context.colors;
     final s = ref.watch(assessmentFormProvider);
     final n = ref.read(assessmentFormProvider.notifier);
-    final limitReached = _error?.code == 'daily_assessment_limit';
+    final limitReached = _error?.code == 'assessment_cooldown';
 
     return Scaffold(
       appBar: AssessmentTopBar(onBack: () => context.pop()),
@@ -119,15 +105,7 @@ class _Step3PageState extends ConsumerState<Step3Page> {
             ),
             const SizedBox(height: 24),
             if (_error != null) ...[
-              ErrorBanner(
-                message: _errorText(_error!),
-                action: limitReached
-                    ? TextButton(
-                  onPressed: _loading ? null : _viewLatest,
-                  child: const Text('View my latest result'),
-                )
-                    : null,
-              ),
+              ErrorBanner(message: _errorText(_error!)),
               const SizedBox(height: 16),
             ],
             AssessmentCta(

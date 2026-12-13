@@ -77,7 +77,7 @@ class _GuidancePageState extends ConsumerState<GuidancePage> {
             );
           }
 
-          final st = RiskStyle.of(context, bundle.riskLevel);
+          final st = bundle.riskLevel == null ? null : RiskStyle.of(context, bundle.riskLevel!);
           final categories = bundle.items.map((e) => e.category).toSet().toList();
           final shown = _category == null
               ? bundle.items
@@ -94,20 +94,22 @@ class _GuidancePageState extends ConsumerState<GuidancePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(9999)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(st.icon, size: 13, color: st.fg),
-                        const SizedBox(width: 6),
-                        Text('${bundle.riskLevel.label} burnout risk',
-                            style: AppText.body(11, st.fg, w: FontWeight.w600, ls: 0.33, h: 14 / 11)),
-                      ],
+                  if (st != null && bundle.riskLevel != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(9999)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(st.icon, size: 13, color: st.fg),
+                          const SizedBox(width: 6),
+                          Text('${bundle.riskLevel!.label} burnout risk',
+                              style: AppText.body(11, st.fg, w: FontWeight.w600, ls: 0.33, h: 14 / 11)),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   Text('Guidance for you',
                       style: AppText.heading(22, c.textPrimary, ls: -0.3, h: 28 / 22)),
                   const SizedBox(height: 4),
@@ -133,7 +135,19 @@ class _GuidancePageState extends ConsumerState<GuidancePage> {
                     ),
                   const SizedBox(height: 16),
                   if (shown.isEmpty)
-                    Text('No items.', style: AppText.body(14, c.textSecondary))
+                    AppCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('No guidance items available',
+                              style: AppText.heading(16, c.textPrimary, ls: -0.09, h: 22 / 16)),
+                          const SizedBox(height: 6),
+                          Text('There are no guidance items for this selection right now.',
+                              style: AppText.body(14, c.textSecondary, h: 21 / 14)),
+                        ],
+                      ),
+                    )
                   else
                     for (final g in shown) ...[
                       GuidanceCard(g: g),

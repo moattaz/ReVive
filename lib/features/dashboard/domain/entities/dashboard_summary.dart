@@ -1,42 +1,35 @@
-import '../../../assessment/domain/entities/assessment_result.dart' show RiskLevel;
+import '../../../../core/models/risk_level.dart';
+import '../../../../core/utils/date_labels.dart';
 
-class LatestAssessment {
-  final String id;
-  final RiskLevel riskLevel;
-  final DateTime createdAt;
-  const LatestAssessment({required this.id, required this.riskLevel, required this.createdAt});
-
-  factory LatestAssessment.fromJson(Map<String, dynamic> j) => LatestAssessment(
-    id: j['id'] as String,
-    riskLevel: RiskLevel.fromApi(j['risk_level'] as String),
-    createdAt: DateTime.parse(j['created_at'] as String),
-  );
-}
-
+/// Mirrors GET /api/dashboard:
+/// { latest_level, last_assessment_date, last_checkin_date, unread_alert_count, active_alert }
 class DashboardSummary {
-  final String fullName;
-  final LatestAssessment? latest; // null for a new student (not an error)
+  final RiskLevel? latestLevel; // null for a new student (not an error)
+  final DateTime? lastAssessmentAt;
+  final DateTime? lastCheckInAt;
   final int unreadAlertsCount;
-  final bool checkedInToday;
-  final bool assessedToday;
+  final String? activeAlertMessage;
 
   const DashboardSummary({
-    required this.fullName,
-    required this.latest,
+    required this.latestLevel,
+    required this.lastAssessmentAt,
+    required this.lastCheckInAt,
     required this.unreadAlertsCount,
-    required this.checkedInToday,
-    required this.assessedToday,
+    required this.activeAlertMessage,
   });
 
-  String get firstName => fullName.trim().split(' ').first;
+  bool get hasAssessment => latestLevel != null;
+  bool get assessedToday => isToday(lastAssessmentAt);
+  bool get checkedInToday => isToday(lastCheckInAt);
 
-  factory DashboardSummary.fromJson(Map<String, dynamic> j) => DashboardSummary(
-    fullName: j['full_name'] as String,
-    latest: j['latest_assessment'] == null
-        ? null
-        : LatestAssessment.fromJson(j['latest_assessment'] as Map<String, dynamic>),
-    unreadAlertsCount: j['unread_alerts_count'] as int,
-    checkedInToday: j['checked_in_today'] as bool,
-    assessedToday: j['assessed_today'] as bool,
-  );
+  factory DashboardSummary.fromJson(Map<String, dynamic> j) {
+    final alert = j['active_alert'];
+    return DashboardSummary(
+      latestLevel: RiskLevel.tryParse(j['latest_level']?.toString()),
+      lastAssessmentAt: parseApiDate(j['last_assessment_date']),
+      lastCheckInAt: parseApiDate(j['last_checkin_date']),
+      unreadAlertsCount: (j['unread_alert_count'] as num?)?.toInt() ?? 0,
+      activeAlertMessage: alert is Map ? alert['message'] as String? : null,
+    );
+  }
 }

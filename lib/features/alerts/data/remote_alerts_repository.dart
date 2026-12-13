@@ -12,7 +12,7 @@ class RemoteAlertsRepository implements AlertsRepository {
   Future<AlertsOverview> fetch() => guard(() async {
     final r = await _dio.get('/api/alerts');
     try {
-      return AlertsOverview.fromJson(r.data as Map<String, dynamic>);
+      return AlertsOverview.fromJson(r.data);
     } on FormatException {
       throw const ApiException('Unexpected response from the server.');
     } on TypeError {

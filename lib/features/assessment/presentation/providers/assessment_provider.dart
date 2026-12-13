@@ -54,12 +54,6 @@ class AssessmentFormNotifier extends Notifier<AssessmentInput> {
     state = const AssessmentInput(); // the next assessment starts fresh
     return r;
   }
-
-  Future<AssessmentResult?> loadLatest() async {
-    final r = await ref.read(assessmentRepositoryProvider).latest();
-    ref.read(assessmentResultProvider.notifier).set(r);
-    return r;
-  }
 }
 
 final assessmentFormProvider =
